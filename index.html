@@ -1,0 +1,1148 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>ALVA · Digital Twin Real Estate</title>
+
+  <link rel="stylesheet" href="https://js.arcgis.com/4.30/esri/themes/light/main.css" />
+  <script src="https://js.arcgis.com/4.30/"></script>
+
+  <style>
+    :root{
+      --bg:#f4f6f8;
+      --card:rgba(255,255,255,.92);
+      --text:#0f172a;
+      --muted:#64748b;
+      --line:rgba(15,23,42,.08);
+      --shadow:0 18px 50px rgba(15,23,42,.18);
+
+      --rent:#e78ac3;       /* rosa alquiler */
+      --rent-dark:#a84b86;
+
+      --sale:#d9485f;       /* rojo venta */
+      --sale-dark:#a22f43;
+
+      --accent:#1e293b;
+      --accent2:#334155;
+    }
+
+    html, body, #viewDiv {
+      margin:0;
+      padding:0;
+      width:100%;
+      height:100%;
+      overflow:hidden;
+      font-family: Inter, Segoe UI, Arial, sans-serif;
+      background:var(--bg);
+    }
+
+    .glass{
+      background:var(--card);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border:1px solid rgba(255,255,255,.45);
+      box-shadow:var(--shadow);
+    }
+
+    .brand{
+      position:absolute;
+      top:18px;
+      left:18px;
+      z-index:40;
+      border-radius:20px;
+      padding:14px 16px;
+      display:flex;
+      align-items:center;
+      gap:14px;
+      min-width:310px;
+    }
+
+    .brand-mark{
+      width:54px;
+      height:54px;
+      border-radius:16px;
+      background:linear-gradient(135deg,#1f2937 0%, #475569 100%);
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.12);
+      overflow:hidden;
+    }
+
+    .brand-mark svg{
+      width:34px;
+      height:34px;
+    }
+
+    .brand-title{
+      font-size:30px;
+      font-weight:900;
+      letter-spacing:.06em;
+      line-height:1;
+      color:#0f172a;
+    }
+
+    .brand-sub{
+      margin-top:4px;
+      font-size:12px;
+      letter-spacing:.14em;
+      color:#475569;
+      text-transform:uppercase;
+      font-weight:700;
+    }
+
+    .toolbar{
+      position:absolute;
+      left:18px;
+      z-index:40;
+      display:flex;
+      gap:12px;
+      flex-wrap:wrap;
+    }
+
+    .toolbar-main{
+      top:104px;
+    }
+
+    .toolbar-secondary{
+      top:162px;
+    }
+
+    .btn{
+      border:0;
+      border-radius:14px;
+      padding:12px 16px;
+      font-weight:800;
+      cursor:pointer;
+      transition:.18s ease;
+      box-shadow:0 10px 25px rgba(15,23,42,.10);
+      font-size:14px;
+    }
+
+    .btn:hover{
+      transform:translateY(-1px);
+    }
+
+    .btn.active{
+      outline:3px solid rgba(255,255,255,.65);
+    }
+
+    .btn-dark{
+      background:#111827;
+      color:#fff;
+    }
+
+    .btn-rent{
+      background:var(--rent);
+      color:#111827;
+    }
+
+    .btn-sale{
+      background:var(--sale);
+      color:#fff;
+    }
+
+    .btn-soft{
+      background:#fff;
+      color:#111827;
+    }
+
+    .top-right{
+      position:absolute;
+      top:18px;
+      right:18px;
+      z-index:40;
+      display:flex;
+      gap:12px;
+      align-items:flex-start;
+    }
+
+    .mini-card{
+      border-radius:18px;
+      padding:12px 14px;
+      min-width:160px;
+    }
+
+    .mini-label{
+      font-size:11px;
+      text-transform:uppercase;
+      letter-spacing:.14em;
+      color:var(--muted);
+      font-weight:800;
+    }
+
+    .mini-value{
+      margin-top:4px;
+      font-size:28px;
+      font-weight:900;
+      color:var(--text);
+      line-height:1;
+    }
+
+    .mini-sub{
+      margin-top:5px;
+      font-size:12px;
+      color:var(--muted);
+      font-weight:600;
+    }
+
+    .side-panel{
+      position:absolute;
+      right:18px;
+      top:126px;
+      bottom:18px;
+      width:360px;
+      z-index:40;
+      border-radius:24px;
+      overflow:hidden;
+      display:flex;
+      flex-direction:column;
+    }
+
+    .panel-head{
+      padding:18px 18px 12px;
+      border-bottom:1px solid var(--line);
+    }
+
+    .panel-title{
+      font-size:18px;
+      font-weight:900;
+      color:var(--text);
+    }
+
+    .panel-sub{
+      margin-top:4px;
+      font-size:13px;
+      color:var(--muted);
+      line-height:1.4;
+    }
+
+    .chips{
+      padding:12px 18px 6px;
+      display:flex;
+      flex-wrap:wrap;
+      gap:8px;
+    }
+
+    .chip{
+      border:1px solid rgba(15,23,42,.08);
+      background:#fff;
+      color:#0f172a;
+      border-radius:999px;
+      padding:8px 12px;
+      font-size:12px;
+      font-weight:800;
+      cursor:pointer;
+    }
+
+    .chip.active{
+      background:#0f172a;
+      color:#fff;
+      border-color:#0f172a;
+    }
+
+    .results{
+      padding:10px 12px 12px;
+      overflow:auto;
+      flex:1;
+    }
+
+    .result-card{
+      background:#fff;
+      border:1px solid rgba(15,23,42,.06);
+      border-radius:18px;
+      padding:14px;
+      margin-bottom:10px;
+      cursor:pointer;
+      transition:.18s ease;
+    }
+
+    .result-card:hover{
+      transform:translateY(-1px);
+      box-shadow:0 14px 30px rgba(15,23,42,.10);
+    }
+
+    .result-top{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:12px;
+    }
+
+    .result-title{
+      font-size:14px;
+      font-weight:900;
+      color:#0f172a;
+      line-height:1.25;
+      word-break:break-word;
+    }
+
+    .badge{
+      font-size:11px;
+      font-weight:900;
+      border-radius:999px;
+      padding:7px 10px;
+      white-space:nowrap;
+    }
+
+    .badge.rent{
+      background:rgba(231,138,195,.18);
+      color:var(--rent-dark);
+    }
+
+    .badge.sale{
+      background:rgba(217,72,95,.16);
+      color:var(--sale-dark);
+    }
+
+    .result-meta{
+      margin-top:10px;
+      display:grid;
+      grid-template-columns:repeat(3,1fr);
+      gap:8px;
+    }
+
+    .meta-box{
+      background:#f8fafc;
+      border-radius:12px;
+      padding:8px;
+    }
+
+    .meta-k{
+      font-size:10px;
+      text-transform:uppercase;
+      color:#64748b;
+      font-weight:900;
+      letter-spacing:.12em;
+    }
+
+    .meta-v{
+      margin-top:4px;
+      font-size:13px;
+      color:#0f172a;
+      font-weight:900;
+    }
+
+    .status{
+      position:absolute;
+      left:18px;
+      bottom:18px;
+      z-index:40;
+      max-width:520px;
+      padding:14px 16px;
+      border-radius:18px;
+      color:#fff;
+      background:rgba(15,23,42,.86);
+      box-shadow:0 20px 50px rgba(15,23,42,.30);
+      font-size:13px;
+      line-height:1.45;
+    }
+
+    .status strong{
+      display:block;
+      margin-bottom:4px;
+      font-size:14px;
+      color:#fff;
+    }
+
+    .hero{
+      position:absolute;
+      left:18px;
+      top:226px;
+      z-index:35;
+      width:420px;
+      border-radius:24px;
+      padding:18px;
+    }
+
+    .hero-kicker{
+      font-size:11px;
+      letter-spacing:.18em;
+      text-transform:uppercase;
+      color:#64748b;
+      font-weight:900;
+    }
+
+    .hero h1{
+      margin:8px 0 8px;
+      font-size:28px;
+      line-height:1.05;
+      color:#0f172a;
+    }
+
+    .hero p{
+      margin:0;
+      color:#475569;
+      font-size:14px;
+      line-height:1.5;
+      max-width:92%;
+    }
+
+    .hero-actions{
+      margin-top:14px;
+      display:flex;
+      gap:10px;
+      flex-wrap:wrap;
+    }
+
+    .pill-legend{
+      margin-top:14px;
+      display:flex;
+      gap:10px;
+      flex-wrap:wrap;
+    }
+
+    .legend-pill{
+      display:flex;
+      align-items:center;
+      gap:8px;
+      background:#fff;
+      border-radius:999px;
+      padding:8px 12px;
+      border:1px solid rgba(15,23,42,.06);
+      font-size:12px;
+      font-weight:800;
+      color:#0f172a;
+    }
+
+    .dot{
+      width:10px;
+      height:10px;
+      border-radius:50%;
+    }
+
+    .dot-rent{
+      background:var(--rent);
+    }
+
+    .dot-sale{
+      background:var(--sale);
+    }
+
+    .dot-dark{
+      background:#334155;
+    }
+
+    .loading-text{
+      padding:10px;
+      color:#64748b;
+      font-weight:700;
+    }
+
+    @media (max-width: 1100px){
+      .side-panel{
+        width:320px;
+      }
+
+      .hero{
+        width:360px;
+      }
+    }
+
+    @media (max-width: 900px){
+      .hero{
+        display:none;
+      }
+
+      .side-panel{
+        width:320px;
+        top:200px;
+      }
+
+      .top-right{
+        top:84px;
+        right:18px;
+        flex-direction:column;
+      }
+    }
+
+    @media (max-width: 760px){
+      .brand{
+        min-width:auto;
+        right:18px;
+      }
+
+      .brand-title{
+        font-size:22px;
+      }
+
+      .toolbar-main{
+        top:96px;
+        right:18px;
+        left:auto;
+        max-width:260px;
+      }
+
+      .toolbar-secondary{
+        top:154px;
+        right:18px;
+        left:auto;
+        max-width:260px;
+      }
+
+      .side-panel{
+        top:auto;
+        left:18px;
+        right:18px;
+        width:auto;
+        height:42%;
+        bottom:18px;
+      }
+
+      .top-right{
+        display:none;
+      }
+
+      .status{
+        max-width:calc(100% - 36px);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="viewDiv"></div>
+
+  <div class="brand glass">
+    <div class="brand-mark" aria-hidden="true">
+      <svg viewBox="0 0 64 64" fill="none">
+        <path d="M14 46V24l18-10 18 10v22L32 56 14 46Z" stroke="rgba(255,255,255,.95)" stroke-width="2.6"/>
+        <path d="M14 24l18 10 18-10M14 46l18-12 18 12M32 14v20" stroke="rgba(255,255,255,.78)" stroke-width="2.2"/>
+        <circle cx="32" cy="14" r="2.6" fill="white"/>
+        <circle cx="14" cy="24" r="2.6" fill="white"/>
+        <circle cx="50" cy="24" r="2.6" fill="white"/>
+        <circle cx="14" cy="46" r="2.6" fill="white"/>
+        <circle cx="50" cy="46" r="2.6" fill="white"/>
+        <circle cx="32" cy="56" r="2.6" fill="white"/>
+      </svg>
+    </div>
+    <div>
+      <div class="brand-title">ALVA</div>
+      <div class="brand-sub">Digital Twins & Smart Data</div>
+    </div>
+  </div>
+
+  <div class="toolbar toolbar-main">
+    <button class="btn btn-dark active" id="btnAll">Todos</button>
+    <button class="btn btn-rent" id="btnRent">Alquiler</button>
+    <button class="btn btn-sale" id="btnSale">Venta</button>
+  </div>
+
+  <div class="toolbar toolbar-secondary">
+    <button class="btn btn-soft" id="btnTour">Tour inicial</button>
+    <button class="btn btn-soft" id="btnReset">Reset vista</button>
+  </div>
+
+  <div class="hero glass" id="heroBox">
+    <div class="hero-kicker">Interactive Real Estate Twin</div>
+    <h1>Explora Toledo en 3D con filtros, datos y navegación inteligente</h1>
+    <p>
+      Una experiencia visual para analizar inmuebles en tiempo real por operación,
+      tipología y tamaño, con interacción directa sobre la escena.
+    </p>
+    <div class="hero-actions">
+      <button class="btn btn-rent" id="btnFocusRent">Ir a alquileres</button>
+      <button class="btn btn-sale" id="btnFocusSale">Ir a ventas</button>
+    </div>
+    <div class="pill-legend">
+      <div class="legend-pill"><span class="dot dot-rent"></span> Alquiler</div>
+      <div class="legend-pill"><span class="dot dot-sale"></span> Venta</div>
+      <div class="legend-pill"><span class="dot dot-dark"></span> Gemelo digital</div>
+    </div>
+  </div>
+
+  <div class="top-right">
+    <div class="mini-card glass">
+      <div class="mini-label">Activos visibles</div>
+      <div class="mini-value" id="kpiCount">--</div>
+      <div class="mini-sub" id="kpiCountSub">Cargando</div>
+    </div>
+    <div class="mini-card glass">
+      <div class="mini-label">Tamaño medio</div>
+      <div class="mini-value" id="kpiSize">--</div>
+      <div class="mini-sub">m² visibles</div>
+    </div>
+    <div class="mini-card glass">
+      <div class="mini-label">Habitaciones</div>
+      <div class="mini-value" id="kpiRooms">--</div>
+      <div class="mini-sub">media visible</div>
+    </div>
+  </div>
+
+  <aside class="side-panel glass">
+    <div class="panel-head">
+      <div class="panel-title">Activos destacados</div>
+      <div class="panel-sub" id="resultsSubtitle">Selecciona una operación o tipología para actualizar la lista.</div>
+    </div>
+
+    <div class="chips" id="typeChips"></div>
+
+    <div class="results" id="resultsList">
+      <div class="loading-text">Cargando resultados…</div>
+    </div>
+  </aside>
+
+  <div class="status" id="statusBox">
+    <strong>Estado</strong>
+    <div id="statusText">Cargando escena 3D…</div>
+  </div>
+
+  <script>
+    require([
+      "esri/WebScene",
+      "esri/views/SceneView",
+      "esri/widgets/Home",
+      "esri/widgets/Search",
+      "esri/widgets/Legend",
+      "esri/widgets/Compass",
+      "esri/widgets/Fullscreen",
+      "esri/renderers/UniqueValueRenderer",
+      "esri/symbols/MeshSymbol3D",
+      "esri/symbols/FillSymbol3DLayer"
+    ], function (
+      WebScene,
+      SceneView,
+      Home,
+      Search,
+      Legend,
+      Compass,
+      Fullscreen,
+      UniqueValueRenderer,
+      MeshSymbol3D,
+      FillSymbol3DLayer
+    ) {
+
+      const WEBSCENE_ID = "f7cd8b2ca92a4d728bc3cf5f9188993a";
+      const FIELD_OPERATION = "operation";
+      const FIELD_TYPE = "propertyType";
+      const FIELD_SIZE = "size";
+      const FIELD_ROOMS = "rooms";
+      const FIELD_EXTERIOR = "exterior";
+
+      const RENT_VALUES = ["rent", "rental", "lease", "alquiler"];
+      const SALE_VALUES = ["sale", "sell", "venta"];
+
+      let targetLayer = null;
+      let operationFilter = "all";
+      let typeFilter = "all";
+      let initialViewpoint = null;
+      let typeValues = [];
+      let displayField = null;
+
+      const statusText = document.getElementById("statusText");
+      const resultsList = document.getElementById("resultsList");
+      const typeChips = document.getElementById("typeChips");
+      const resultsSubtitle = document.getElementById("resultsSubtitle");
+
+      const btnAll = document.getElementById("btnAll");
+      const btnRent = document.getElementById("btnRent");
+      const btnSale = document.getElementById("btnSale");
+      const btnTour = document.getElementById("btnTour");
+      const btnReset = document.getElementById("btnReset");
+      const btnFocusRent = document.getElementById("btnFocusRent");
+      const btnFocusSale = document.getElementById("btnFocusSale");
+
+      const kpiCount = document.getElementById("kpiCount");
+      const kpiCountSub = document.getElementById("kpiCountSub");
+      const kpiSize = document.getElementById("kpiSize");
+      const kpiRooms = document.getElementById("kpiRooms");
+
+      function setStatus(html) {
+        statusText.innerHTML = html;
+      }
+
+      function makeMeshSymbol(color) {
+        return new MeshSymbol3D({
+          symbolLayers: [
+            new FillSymbol3DLayer({
+              material: { color },
+              edges: {
+                type: "solid",
+                color: [255,255,255,0.85],
+                size: 1
+              }
+            })
+          ]
+        });
+      }
+
+      function createRenderer() {
+        return new UniqueValueRenderer({
+          field: FIELD_OPERATION,
+          defaultLabel: "Otros",
+          defaultSymbol: makeMeshSymbol([210, 214, 220, 0.10]),
+          uniqueValueInfos: [
+            ...RENT_VALUES.map(v => ({
+              value: v,
+              label: "Alquiler",
+              symbol: makeMeshSymbol([231, 138, 195, 0.92])
+            })),
+            ...SALE_VALUES.map(v => ({
+              value: v,
+              label: "Venta",
+              symbol: makeMeshSymbol([217, 72, 95, 0.92])
+            }))
+          ]
+        });
+      }
+
+      function normalize(v) {
+        return (v === null || v === undefined) ? "" : String(v).trim();
+      }
+
+      function esc(v) {
+        return "'" + String(v).replace(/'/g, "''") + "'";
+      }
+
+      function currentWhere() {
+        const parts = [];
+
+        if (operationFilter === "rent") {
+          parts.push(`${FIELD_OPERATION} IN (${RENT_VALUES.map(esc).join(",")})`);
+        } else if (operationFilter === "sale") {
+          parts.push(`${FIELD_OPERATION} IN (${SALE_VALUES.map(esc).join(",")})`);
+        }
+
+        if (typeFilter !== "all") {
+          parts.push(`${FIELD_TYPE} = ${esc(typeFilter)}`);
+        }
+
+        return parts.length ? parts.join(" AND ") : "1=1";
+      }
+
+      function setActiveOperationButton() {
+        [btnAll, btnRent, btnSale].forEach(b => b.classList.remove("active"));
+        if (operationFilter === "all") btnAll.classList.add("active");
+        if (operationFilter === "rent") btnRent.classList.add("active");
+        if (operationFilter === "sale") btnSale.classList.add("active");
+      }
+
+      function numFormat(v, digits = 0) {
+        if (v === null || v === undefined || v === "") return "—";
+        const n = Number(v);
+        if (Number.isNaN(n)) return String(v);
+        return n.toLocaleString("es-ES", {
+          minimumFractionDigits: digits,
+          maximumFractionDigits: digits
+        });
+      }
+
+      function fieldExists(layer, fieldName) {
+        return (layer.fields || []).some(f => f.name === fieldName);
+      }
+
+      function guessTitleField(layer) {
+        const fields = (layer.fields || []).map(f => f.name);
+        return layer.displayField ||
+          fields.find(f => /^(name|nombre|title|titulo|ref|reference|id|objectid)$/i.test(f)) ||
+          fields[0];
+      }
+
+      function getPopupTemplate(layer) {
+        const titleField = guessTitleField(layer);
+        const fields = (layer.fields || []).map(f => f.name);
+        const infoFields = [
+          titleField,
+          FIELD_OPERATION,
+          FIELD_TYPE,
+          FIELD_SIZE,
+          FIELD_ROOMS,
+          FIELD_EXTERIOR,
+          "priceInfo"
+        ].filter(f => fields.includes(f));
+
+        return {
+          title: `{${titleField}}`,
+          content: [
+            {
+              type: "fields",
+              fieldInfos: infoFields.map(name => ({
+                fieldName: name,
+                label: name
+              }))
+            }
+          ]
+        };
+      }
+
+      async function findLayer(scene) {
+        const layers = scene.allLayers.toArray();
+
+        for (const layer of layers) {
+          try {
+            await layer.load();
+            const hasOperation = fieldExists(layer, FIELD_OPERATION);
+            if (hasOperation) return layer;
+          } catch (e) {}
+        }
+        return null;
+      }
+
+      async function loadTypeValues() {
+        if (!fieldExists(targetLayer, FIELD_TYPE)) {
+          typeChips.innerHTML = "";
+          return;
+        }
+
+        const q = targetLayer.createQuery();
+        q.where = "1=1";
+        q.outFields = [FIELD_TYPE];
+        q.returnDistinctValues = true;
+        q.returnGeometry = false;
+        q.orderByFields = [`${FIELD_TYPE} ASC`];
+
+        const res = await targetLayer.queryFeatures(q);
+        typeValues = [...new Set(
+          (res.features || [])
+            .map(f => normalize(f.attributes[FIELD_TYPE]))
+            .filter(Boolean)
+        )];
+
+        renderTypeChips();
+      }
+
+      function renderTypeChips() {
+        const items = ["all", ...typeValues];
+        typeChips.innerHTML = items.map(v => {
+          const label = v === "all" ? "Todas las tipologías" : v;
+          const active = v === typeFilter ? "active" : "";
+          return `<button class="chip ${active}" data-type="${String(v).replace(/"/g, "&quot;")}">${label}</button>`;
+        }).join("");
+
+        typeChips.querySelectorAll(".chip").forEach(btn => {
+          btn.addEventListener("click", async () => {
+            typeFilter = btn.dataset.type;
+            renderTypeChips();
+            await applyState();
+          });
+        });
+      }
+
+      async function updateKPIs() {
+        const q = targetLayer.createQuery();
+        q.where = currentWhere();
+        q.returnGeometry = false;
+        q.outStatistics = [
+          {
+            statisticType: "count",
+            onStatisticField: targetLayer.objectIdField,
+            outStatisticFieldName: "count_all"
+          }
+        ];
+
+        const countRes = await targetLayer.queryFeatures(q);
+        const count = countRes.features?.[0]?.attributes?.count_all ?? 0;
+
+        kpiCount.textContent = numFormat(count);
+        kpiCountSub.textContent =
+          operationFilter === "all" ? "Activos visibles" :
+          operationFilter === "rent" ? "Activos en alquiler" : "Activos en venta";
+
+        if (fieldExists(targetLayer, FIELD_SIZE)) {
+          const q2 = targetLayer.createQuery();
+          q2.where = currentWhere();
+          q2.returnGeometry = false;
+          q2.outStatistics = [{
+            statisticType: "avg",
+            onStatisticField: FIELD_SIZE,
+            outStatisticFieldName: "avg_size"
+          }];
+          const r2 = await targetLayer.queryFeatures(q2);
+          const avgSize = r2.features?.[0]?.attributes?.avg_size;
+          kpiSize.textContent = numFormat(avgSize, 0);
+        } else {
+          kpiSize.textContent = "—";
+        }
+
+        if (fieldExists(targetLayer, FIELD_ROOMS)) {
+          const q3 = targetLayer.createQuery();
+          q3.where = currentWhere();
+          q3.returnGeometry = false;
+          q3.outStatistics = [{
+            statisticType: "avg",
+            onStatisticField: FIELD_ROOMS,
+            outStatisticFieldName: "avg_rooms"
+          }];
+          const r3 = await targetLayer.queryFeatures(q3);
+          const avgRooms = r3.features?.[0]?.attributes?.avg_rooms;
+          kpiRooms.textContent = numFormat(avgRooms, 1);
+        } else {
+          kpiRooms.textContent = "—";
+        }
+      }
+
+      function cardTitle(attrs) {
+        if (displayField && attrs[displayField]) return attrs[displayField];
+        if (attrs[FIELD_TYPE]) return attrs[FIELD_TYPE];
+        return "Activo";
+      }
+
+      function operationBadge(op) {
+        const value = normalize(op).toLowerCase();
+        if (RENT_VALUES.includes(value)) return `<span class="badge rent">Alquiler</span>`;
+        if (SALE_VALUES.includes(value)) return `<span class="badge sale">Venta</span>`;
+        return `<span class="badge sale">Activo</span>`;
+      }
+
+      async function renderResults() {
+        const q = targetLayer.createQuery();
+        q.where = currentWhere();
+        q.returnGeometry = true;
+        q.outFields = ["*"];
+        q.num = 12;
+        if (fieldExists(targetLayer, FIELD_SIZE)) q.orderByFields = [`${FIELD_SIZE} DESC`];
+
+        const res = await targetLayer.queryFeatures(q);
+        const feats = res.features || [];
+
+        resultsSubtitle.innerHTML =
+          operationFilter === "all"
+            ? "Mostrando selección mixta de activos visibles."
+            : operationFilter === "rent"
+              ? "Mostrando inmuebles actualmente en alquiler."
+              : "Mostrando inmuebles actualmente en venta.";
+
+        if (!feats.length) {
+          resultsList.innerHTML = `<div class="loading-text">No hay resultados con el filtro actual.</div>`;
+          return;
+        }
+
+        resultsList.innerHTML = feats.map((f, i) => {
+          const a = f.attributes || {};
+          return `
+            <div class="result-card" data-index="${i}">
+              <div class="result-top">
+                <div class="result-title">${cardTitle(a)}</div>
+                ${operationBadge(a[FIELD_OPERATION])}
+              </div>
+              <div class="result-meta">
+                <div class="meta-box">
+                  <div class="meta-k">Tipo</div>
+                  <div class="meta-v">${normalize(a[FIELD_TYPE]) || "—"}</div>
+                </div>
+                <div class="meta-box">
+                  <div class="meta-k">Tamaño</div>
+                  <div class="meta-v">${a[FIELD_SIZE] != null ? numFormat(a[FIELD_SIZE], 0) + " m²" : "—"}</div>
+                </div>
+                <div class="meta-box">
+                  <div class="meta-k">Habitaciones</div>
+                  <div class="meta-v">${a[FIELD_ROOMS] != null ? numFormat(a[FIELD_ROOMS], 0) : "—"}</div>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join("");
+
+        resultsList.querySelectorAll(".result-card").forEach(el => {
+          el.addEventListener("click", async () => {
+            const idx = Number(el.dataset.index);
+            const feature = feats[idx];
+            await flyToFeature(feature);
+          });
+        });
+      }
+
+      async function flyToFeature(feature) {
+        if (!feature || !feature.geometry) return;
+
+        await view.goTo({
+          target: feature.geometry,
+          tilt: 72,
+          scale: 850
+        }, { duration: 1200, easing: "ease-in-out" });
+
+        view.popup.open({
+          features: [feature],
+          location: feature.geometry.extent ? feature.geometry.extent.center : feature.geometry
+        });
+      }
+
+      async function applyState() {
+        if (!targetLayer) return;
+
+        targetLayer.definitionExpression = currentWhere();
+        setActiveOperationButton();
+
+        await Promise.all([
+          updateKPIs(),
+          renderResults()
+        ]);
+
+        const stateText =
+          operationFilter === "all"
+            ? "Vista general activa."
+            : operationFilter === "rent"
+              ? "Filtro activo: <b>alquiler</b>."
+              : "Filtro activo: <b>venta</b>.";
+
+        setStatus(
+          `${stateText}<br>` +
+          `Tipología: <b>${typeFilter === "all" ? "todas" : typeFilter}</b><br>` +
+          `Capa conectada: <b>${targetLayer.title}</b>`
+        );
+      }
+
+      async function flyToFilteredSample(kind) {
+        const q = targetLayer.createQuery();
+        q.where = kind === "rent"
+          ? `${FIELD_OPERATION} IN (${RENT_VALUES.map(esc).join(",")})`
+          : `${FIELD_OPERATION} IN (${SALE_VALUES.map(esc).join(",")})`;
+        q.outFields = ["*"];
+        q.returnGeometry = true;
+        q.num = 1;
+        if (fieldExists(targetLayer, FIELD_SIZE)) q.orderByFields = [`${FIELD_SIZE} DESC`];
+
+        const res = await targetLayer.queryFeatures(q);
+        const f = res.features?.[0];
+        if (f) await flyToFeature(f);
+      }
+
+      async function runTour() {
+        setStatus("Ejecutando tour inicial…");
+
+        if (initialViewpoint) {
+          await view.goTo(initialViewpoint, { duration: 1200 });
+        }
+
+        await new Promise(r => setTimeout(r, 250));
+
+        const queries = [
+          { where: `${FIELD_OPERATION} IN (${RENT_VALUES.map(esc).join(",")})`, tilt: 72, scale: 900 },
+          { where: `${FIELD_OPERATION} IN (${SALE_VALUES.map(esc).join(",")})`, tilt: 70, scale: 1000 }
+        ];
+
+        for (const step of queries) {
+          const q = targetLayer.createQuery();
+          q.where = step.where;
+          q.outFields = ["*"];
+          q.returnGeometry = true;
+          q.num = 1;
+          if (fieldExists(targetLayer, FIELD_SIZE)) q.orderByFields = [`${FIELD_SIZE} DESC`];
+
+          const res = await targetLayer.queryFeatures(q);
+          const feat = res.features?.[0];
+          if (feat) {
+            await view.goTo({
+              target: feat.geometry,
+              tilt: step.tilt,
+              scale: step.scale
+            }, { duration: 1400, easing: "ease-in-out" });
+            await new Promise(r => setTimeout(r, 450));
+          }
+        }
+
+        setStatus("Tour completado. Ya puedes explorar libremente.");
+      }
+
+      const scene = new WebScene({
+        portalItem: { id: WEBSCENE_ID }
+      });
+
+      const view = new SceneView({
+        container: "viewDiv",
+        map: scene,
+        qualityProfile: "high",
+        popup: { dockEnabled: false },
+        environment: {
+          background: {
+            type: "color",
+            color: [244, 246, 248, 1]
+          },
+          starsEnabled: false,
+          atmosphereEnabled: true,
+          lighting: {
+            directShadowsEnabled: true,
+            ambientOcclusionEnabled: true,
+            cameraTrackingEnabled: true
+          }
+        },
+        highlightOptions: {
+          color: [30, 41, 59, 1],
+          haloOpacity: 0.9,
+          fillOpacity: 0.12
+        }
+      });
+
+      view.ui.add(new Home({ view }), "top-left");
+      view.ui.add(new Search({ view }), "top-right");
+      view.ui.add(new Legend({ view }), "bottom-left");
+      view.ui.add(new Compass({ view }), "top-left");
+      view.ui.add(new Fullscreen({ view }), "top-right");
+
+      btnAll.addEventListener("click", async () => {
+        operationFilter = "all";
+        await applyState();
+      });
+
+      btnRent.addEventListener("click", async () => {
+        operationFilter = "rent";
+        await applyState();
+      });
+
+      btnSale.addEventListener("click", async () => {
+        operationFilter = "sale";
+        await applyState();
+      });
+
+      btnReset.addEventListener("click", async () => {
+        if (initialViewpoint) {
+          await view.goTo(initialViewpoint, { duration: 1000 });
+        }
+      });
+
+      btnTour.addEventListener("click", async () => {
+        await runTour();
+      });
+
+      btnFocusRent.addEventListener("click", async () => {
+        operationFilter = "rent";
+        await applyState();
+        await flyToFilteredSample("rent");
+      });
+
+      btnFocusSale.addEventListener("click", async () => {
+        operationFilter = "sale";
+        await applyState();
+        await flyToFilteredSample("sale");
+      });
+
+      view.when(async () => {
+        try {
+          setStatus("Cargando escena 3D…");
+          await scene.load();
+
+          initialViewpoint = view.viewpoint.clone();
+
+          targetLayer = await findLayer(scene);
+
+          if (!targetLayer) {
+            setStatus(`No se ha encontrado una capa con el campo <b>${FIELD_OPERATION}</b>.`);
+            return;
+          }
+
+          await targetLayer.load();
+          displayField = guessTitleField(targetLayer);
+
+          targetLayer.renderer = createRenderer();
+          targetLayer.popupTemplate = getPopupTemplate(targetLayer);
+          targetLayer.definitionExpression = "1=1";
+
+          await loadTypeValues();
+          await applyState();
+
+          setStatus(
+            `Demo cargada correctamente.<br>` +
+            `Capa detectada: <b>${targetLayer.title}</b><br>` +
+            `Campo de operación: <b>${FIELD_OPERATION}</b>`
+          );
+
+        } catch (err) {
+          console.error(err);
+          setStatus("Se ha producido un error al cargar la demo.");
+        }
+      });
+
+    });
+  </script>
+</body>
+</html>
